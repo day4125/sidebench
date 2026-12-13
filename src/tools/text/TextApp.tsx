@@ -2,10 +2,14 @@
 // from prodtools' static/text-app.js on the engine. The text lives in this
 // component's state only (INTENT.md) and leaves only through copy.
 //
-// Layout: the text box carries a bar of joined icon buttons (list items onto
-// lines of their own, super/subscript digits and letters, case, slug), a
-// character count, a toggle that draws hidden characters in the text and a
-// menu for the rarely used tools;
+// Layout: the text box has a bar along each edge. The top one holds the
+// character count, a toggle that draws hidden characters in the text, a
+// menu for the rarely used tools and a toggle that lets the box fill the
+// tool's whole area (remembered, like the hidden characters). The bottom
+// one holds the joined icon buttons (list items onto lines of their own,
+// super/subscript digits and letters, case, slug) and, at its right end,
+// the legend that explains them. They were one bar
+// until the two halves ran into each other at narrow widths.
 // "Rensa text", the one used most, runs full width below. One legend
 // tooltip explains every button instead of a tooltip per button; only "…"
 // has its own.
@@ -48,6 +52,8 @@ import {
   Link2,
   List,
   ListX,
+  Maximize2,
+  Minimize2,
   Pilcrow,
   SlidersHorizontal,
   Space,
@@ -260,6 +266,13 @@ export function useTextOps() {
     writeSetting("text:hidden", marks ? "0" : "1");
   }
 
+  // Whether the box fills the tool's area; also a remembered UI setting.
+  const [expanded, setExpanded] = useState(() => readSetting("text:expanded") === "1");
+  function toggleExpanded() {
+    setExpanded(!expanded);
+    writeSetting("text:expanded", expanded ? "0" : "1");
+  }
+
   function select(el: HTMLTextAreaElement) {
     setSel([el.selectionStart, el.selectionEnd]);
   }
@@ -292,6 +305,8 @@ export function useTextOps() {
     select,
     marks,
     toggleMarks,
+    expanded,
+    toggleExpanded,
     recipe,
     setRecipe,
     report,
@@ -547,10 +562,10 @@ function Count({ ops }: { ops: Ops }) {
     </span>
   );
   return (
-    <p className="mr-2 hidden items-baseline gap-2.5 self-center text-xs whitespace-nowrap text-muted-foreground tabular-nums sm:flex">
+    <p className="flex min-w-0 items-baseline gap-2.5 pl-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
       {selected && <span className="rounded-sm bg-primary/10 px-1.5 py-px font-medium text-primary">Markerat</span>}{" "}
       {figure(chars, "tecken")} {figure(words, "ord")}{" "}
-      {figure(lines, lines === 1 ? "rad" : "rader", "hidden md:inline")}
+      {figure(lines, lines === 1 ? "rad" : "rader", "hidden sm:inline")}
     </p>
   );
 }
@@ -566,7 +581,7 @@ function MoreMenu({ ops }: { ops: Ops }) {
             </Button>
           </PopoverTrigger>
         </TooltipTrigger>
-        <TooltipContent side="top" sideOffset={6}>
+        <TooltipContent side="bottom" sideOffset={6}>
           Fler verktyg
         </TooltipContent>
       </Tooltip>
@@ -574,7 +589,7 @@ function MoreMenu({ ops }: { ops: Ops }) {
           mustn't close the menu, or its button couldn't turn into Kopiera. */}
       <PopoverContent
         align="end"
-        side="top"
+        side="bottom"
         className="grid max-h-(--radix-popover-content-available-height) w-72 gap-0 overflow-y-auto p-1 sm:w-[34rem] sm:grid-cols-2 sm:gap-x-1"
         onFocusOutside={(e) => e.preventDefault()}
       >
@@ -635,13 +650,37 @@ function MarksToggle({ ops }: { ops: Ops }) {
           )}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side="top" align="end" sideOffset={6} className="block max-w-72">
+      <TooltipContent side="bottom" align="end" sideOffset={6} className="block max-w-72">
         <span className="font-medium">{ops.marks ? "Dölj dolda tecken" : "Visa dolda tecken"}</span>
         {(tally.length ? tally : [ops.text ? "Inga i texten" : "Hårda mellanslag, mjuka bindestreck, tabbar"]).map((line) => (
           <span key={line} className="block text-muted-foreground">
             {line}
           </span>
         ))}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Lets the box fill the tool's whole area, and back. */
+function ExpandToggle({ ops }: { ops: Ops }) {
+  const Icon = ops.expanded ? Minimize2 : Maximize2;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Fyll ytan"
+          aria-pressed={ops.expanded}
+          onClick={ops.toggleExpanded}
+          className={quietCls}
+        >
+          <Icon className="size-4" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" align="end" sideOffset={6}>
+        {ops.expanded ? "Normal storlek" : "Fyll ytan"}
       </TooltipContent>
     </Tooltip>
   );
@@ -744,18 +783,34 @@ function Changes({ runs, input }: { runs: Run[]; input: RefObject<HTMLTextAreaEl
   );
 }
 
-/** The text field with the toolbar of operations along its bottom edge. */
+/** The text field, with the count and view controls along its top edge and
+ * the operations along its bottom edge. */
 export function TextBox({ ops }: { ops: Ops }) {
   return (
     <div
       data-text-box=""
       data-copied={ops.copied || undefined}
-      className="rounded-xl border bg-card shadow-xs transition-[border-color,box-shadow] duration-300 ease-out focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30"
+      className={cn(
+        "rounded-xl border bg-card shadow-xs transition-[border-color,box-shadow] duration-300 ease-out focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30",
+        ops.expanded && "flex min-h-0 flex-1 flex-col",
+      )}
     >
+      <div
+        role="group"
+        aria-label="Visning"
+        className="flex items-center gap-2 rounded-t-xl border-b bg-muted/50 px-2 py-1 sm:px-2.5"
+      >
+        <Count ops={ops} />
+        <div className="ml-auto flex shrink-0 sm:gap-0.5">
+          <MarksToggle ops={ops} />
+          <MoreMenu ops={ops} />
+          <ExpandToggle ops={ops} />
+        </div>
+      </div>
       <label htmlFor="text-input" className="sr-only">
         Text
       </label>
-      <div className="relative">
+      <div className={cn("relative", ops.expanded && "min-h-0 flex-1")}>
         {ops.change && <Changes key={ops.change.id} runs={ops.change.runs} input={ops.input} />}
         {ops.marks && <Marks text={ops.text} input={ops.input} />}
         <Textarea
@@ -772,7 +827,11 @@ export function TextBox({ ops }: { ops: Ops }) {
           placeholder="Klistra in text här..."
           // The gutter is always kept, so a layer appearing behind the text
           // never changes where it wraps.
-          className="relative field-sizing-fixed min-h-72 resize-none rounded-none rounded-t-xl border-0 bg-transparent p-4 shadow-none [scrollbar-gutter:stable] focus-visible:ring-0 md:text-base dark:bg-transparent"
+          className={cn(
+            "relative field-sizing-fixed resize-none rounded-none border-0 bg-transparent p-4 shadow-none [scrollbar-gutter:stable] focus-visible:ring-0 md:text-base dark:bg-transparent",
+            // Expanded, the box takes what the column leaves it.
+            ops.expanded ? "h-full min-h-40" : "min-h-72",
+          )}
         />
       </div>
       <div
@@ -787,11 +846,8 @@ export function TextBox({ ops }: { ops: Ops }) {
             ))}
           </div>
         ))}
-        <div className="ml-auto flex sm:gap-0.5">
-          <Count ops={ops} />
-          <MarksToggle ops={ops} />
+        <div className="ml-auto">
           <Legend ops={ops} />
-          <MoreMenu ops={ops} />
         </div>
       </div>
     </div>
@@ -803,8 +859,15 @@ export function TextBox({ ops }: { ops: Ops }) {
 export function TextApp() {
   const ops = useTextOps();
   return (
-    <AppShell tool="text">
-      <div className="mx-auto flex max-w-tool flex-col gap-3">
+    // Expanded, the shell gives the page the window's height and the column
+    // drops its width cap, so the box can take all of the tool's area.
+    <AppShell tool="text" fill={ops.expanded}>
+      <div
+        className={cn(
+          "flex flex-col gap-3",
+          ops.expanded ? "min-h-0 flex-1 p-4 md:p-6" : "mx-auto max-w-tool",
+        )}
+      >
         <TextBox ops={ops} />
         <CleanButton ops={ops} />
       </div>

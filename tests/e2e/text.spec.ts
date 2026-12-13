@@ -220,8 +220,8 @@ test("Ctrl+Z undoes an operation", async ({ app }) => {
   await expect(button(app, "VERSALER")).toBeVisible();
 });
 
-test("the toolbar counts characters, words and lines, or the selection", async ({ app }) => {
-  const bar = app.getByRole("group", { name: "Textverktyg" });
+test("the top bar counts characters, words and lines, or the selection", async ({ app }) => {
+  const bar = app.getByRole("group", { name: "Visning" });
   await expect(bar).not.toContainText("tecken");
   await input(app).fill("Två ord\noch en rad till");
   await expect(bar).toContainText("23 tecken 6 ord 2 rader");
@@ -262,5 +262,32 @@ test("hidden characters are drawn in a layer that matches the text box", async (
   expect(await setting()).toBe("1");
   await toggle.click();
   await expect(layer).toHaveCount(0);
+  expect(await setting()).toBe("0");
+});
+
+test("the box can fill the tool's area and go back", async ({ app }) => {
+  const toggle = button(app, "Fyll ytan");
+  const box = app.locator("[data-text-box]");
+  const size = async () => (await box.boundingBox())!;
+  await input(app).fill("Hej");
+  const normal = await size();
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  const big = await size();
+  expect(big.height).toBeGreaterThan(normal.height + 100);
+  // The main button stays in view under the box, and the page doesn't scroll.
+  await expect(button(app, "Rensa text")).toBeInViewport();
+  expect(await app.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+  // The text and the operations carry on as before.
+  await expect(input(app)).toHaveValue("Hej");
+  await button(app, "VERSALER").click();
+  await expect(input(app)).toHaveValue("HEJ");
+
+  const setting = () => app.evaluate(() => localStorage.getItem("sidebench:site:text:expanded"));
+  expect(await setting()).toBe("1");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  expect((await size()).height).toBeCloseTo(normal.height, 0);
   expect(await setting()).toBe("0");
 });

@@ -99,6 +99,12 @@ Settled choices go in [DECISIONS.md](DECISIONS.md).
 
 ## Done
 
+- 2026-12-13 Textmanipulator: the toolbar split in two, since its halves
+  ran into each other at narrow widths. Count, ¶ and "…" sit in a bar
+  along the top of the box, the operations and their legend along the
+  bottom. A new
+  toggle in the top bar lets the box fill the tool's whole area
+  (remembered).
 - 2026-10-12 Textmanipulator: what an operation wrote lights up for 1.4 s
   (a word diff, `changes.ts`), the box turns green while "Kopierad!"
   shows, button faces slide in, and the count shows its figures apart
